@@ -75,6 +75,7 @@ class UserSerializer(serializers.ModelSerializer):
             "last_name",
             "role",
             "profile_picture",
+            "is_superuser",
         ]
 
         read_only_fields = [
@@ -83,6 +84,7 @@ class UserSerializer(serializers.ModelSerializer):
             "first_name",
             "last_name",
             "role",
+            "is_superuser",
         ]
 
 

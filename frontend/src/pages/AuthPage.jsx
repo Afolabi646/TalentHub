@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Navigate } from "react-router-dom";
 import LoginForm from "../components/auth/LoginForm";
 import RegisterForm from "../components/auth/RegisterForm";
 import Dashboard from "./dashboard/Dashboard";
@@ -88,7 +89,12 @@ export default function AuthPage() {
     );
   }
 
-  // Show the dashboard after successful login
+  // Redirect administrators to the Admin Dashboard
+  if (user?.is_superuser) {
+    return <Navigate to="/admin" replace />;
+  }
+
+  // Show the normal dashboard after successful login
   if (user) {
     async function handleLogout() {
       let accessToken = localStorage.getItem("accessToken");
