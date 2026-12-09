@@ -1,5 +1,5 @@
 from rest_framework import serializers
-from .models import User
+from .models import User, PlatformSettings
 
 
 class AdminUserSerializer(serializers.ModelSerializer):
@@ -20,3 +20,15 @@ class AdminUserSerializer(serializers.ModelSerializer):
         ]
 
         read_only_fields = fields
+
+
+class PlatformSettingsSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = PlatformSettings
+        fields = [
+            "website_name",
+            "support_email",
+            "require_manual_employer_approval",
+            "allow_employer_posting",
+            "allow_registrations",
+        ]

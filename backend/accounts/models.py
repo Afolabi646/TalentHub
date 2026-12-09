@@ -52,3 +52,35 @@ class ApplicantProfile(models.Model):
 
     def __str__(self):
         return f"{self.user.email}'s Profile"
+
+
+class PlatformSettings(models.Model):
+    website_name = models.CharField(
+        max_length=100,
+        default="TalentHub",
+    )
+
+    support_email = models.EmailField(
+        blank=True,
+        default="",
+    )
+
+    require_manual_employer_approval = models.BooleanField(
+        default=True,
+    )
+
+    allow_employer_posting = models.BooleanField(
+        default=True,
+    )
+
+    allow_registrations = models.BooleanField(
+        default=True,
+    )
+
+    def __str__(self):
+        return "TalentHub Platform Settings"
+
+    @classmethod
+    def load(cls):
+        settings, created = cls.objects.get_or_create(pk=1)
+        return settings

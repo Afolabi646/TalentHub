@@ -1,17 +1,17 @@
 from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
 from rest_framework import serializers
-from .models import ApplicantProfile
-from .models import User
 
+from .models import ApplicantProfile, User, PlatformSettings
 
 
 class EmailTokenObtainPairSerializer(TokenObtainPairSerializer):
     username_field = "email"
 
+
 class RegisterSerializer(serializers.ModelSerializer):
     password = serializers.CharField(
         write_only=True,
-        validators=[]
+        validators=[],
     )
 
     class Meta:
@@ -23,6 +23,16 @@ class RegisterSerializer(serializers.ModelSerializer):
             "last_name",
             "role",
         ]
+
+    def validate(self, attrs):
+        settings = PlatformSettings.load()
+
+        if not settings.allow_registrations:
+            raise serializers.ValidationError(
+                "New account registrations are currently disabled."
+            )
+
+        return attrs
 
     def validate_email(self, value):
         email = value.strip().lower()
@@ -55,7 +65,7 @@ class RegisterSerializer(serializers.ModelSerializer):
         return value
 
     def create(self, validated_data):
-        return User.objects.create_user(
+        user = User.objects.create_user(
             email=validated_data["email"],
             username=validated_data["email"],
             password=validated_data["password"],
@@ -63,6 +73,26 @@ class RegisterSerializer(serializers.ModelSerializer):
             last_name=validated_data.get("last_name", ""),
             role=validated_data["role"],
         )
+
+        settings = PlatformSettings.load()
+
+        if (
+            user.role == User.Role.EMPLOYER
+            and not settings.require_manual_employer_approval
+        ):
+            user.is_employer_approved = True
+            user.employer_approval_status = (
+                User.EmployerApprovalStatus.APPROVED
+            )
+
+            user.save(
+                update_fields=[
+                    "is_employer_approved",
+                    "employer_approval_status",
+                ]
+            )
+
+        return user
 
 
 class UserSerializer(serializers.ModelSerializer):
@@ -86,8 +116,6 @@ class UserSerializer(serializers.ModelSerializer):
             "role",
             "is_superuser",
         ]
-
-
 
 
 class ApplicantProfileSerializer(serializers.ModelSerializer):

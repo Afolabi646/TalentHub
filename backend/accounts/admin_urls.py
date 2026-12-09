@@ -5,6 +5,7 @@ from .admin_views import (
     EmployerApprovalView,
     UserAccountStatusView,
     UserDeleteView,
+    AdminPlatformSettingsView,
 )
 
 
@@ -31,5 +32,11 @@ urlpatterns = [
         "users/<int:pk>/delete/",
         UserDeleteView.as_view(),
         name="admin-user-delete",
+    ),
+
+    path(
+        "settings/",
+        AdminPlatformSettingsView.as_view(),
+        name="admin-platform-settings",
     ),
 ]

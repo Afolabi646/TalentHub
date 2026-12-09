@@ -4,6 +4,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework.exceptions import PermissionDenied
 from django.db.models import Q
+from django.core.exceptions import ObjectDoesNotExist
 
 from .models import Opportunity, SavedOpportunity, OpportunityView
 from .serializers import (
@@ -12,7 +13,7 @@ from .serializers import (
     JobMatchSerializer,
 )
 from .matching import calculate_skill_match
-from django.core.exceptions import ObjectDoesNotExist
+from accounts.models import PlatformSettings
 
 
 class OpportunityListView(generics.ListAPIView):
@@ -20,9 +21,7 @@ class OpportunityListView(generics.ListAPIView):
     permission_classes = [AllowAny]
 
     def get_queryset(self):
-        queryset = Opportunity.objects.filter(
-            is_active=True
-        )
+        queryset = Opportunity.objects.filter(is_active=True)
 
         search = self.request.query_params.get("search", "").strip()
         location = self.request.query_params.get("location", "").strip()
@@ -35,9 +34,7 @@ class OpportunityListView(generics.ListAPIView):
             )
 
         if location:
-            queryset = queryset.filter(
-                location__icontains=location
-            )
+            queryset = queryset.filter(location__icontains=location)
 
         return queryset.order_by("-created_at")
 
@@ -65,6 +62,13 @@ class CreateOpportunityView(generics.CreateAPIView):
         if self.request.user.role != "EMPLOYER":
             raise PermissionDenied(
                 "Only employers can create opportunities."
+            )
+
+        settings = PlatformSettings.load()
+
+        if not settings.allow_employer_posting:
+            raise PermissionDenied(
+                "Employer opportunity posting is currently disabled."
             )
 
         if not self.request.user.is_employer_approved:
@@ -114,7 +118,10 @@ class SaveOpportunityView(APIView):
                 "saved": True,
                 "id": saved_opportunity.id,
             },
-            status=status.HTTP_201_CREATED if created else status.HTTP_200_OK
+            status=(
+                status.HTTP_201_CREATED
+                if created else status.HTTP_200_OK
+            )
         )
 
 
@@ -194,6 +201,13 @@ class ReactivateOpportunityView(generics.UpdateAPIView):
                 "Only employers can reactivate opportunities."
             )
 
+        settings = PlatformSettings.load()
+
+        if not settings.allow_employer_posting:
+            raise PermissionDenied(
+                "Employer opportunity posting is currently disabled."
+            )
+
         if not self.request.user.is_employer_approved:
             raise PermissionDenied(
                 "Your employer account is awaiting approval."
@@ -252,10 +266,7 @@ class JobMatchesView(APIView):
         matches = []
 
         for opportunity in opportunities:
-            skill_result = calculate_skill_match(
-                profile,
-                opportunity
-            )
+            skill_result = calculate_skill_match(profile, opportunity)
 
             matches.append({
                 "id": opportunity.id,
@@ -278,10 +289,7 @@ class JobMatchesView(APIView):
             reverse=True,
         )
 
-        serializer = JobMatchSerializer(
-            matches,
-            many=True,
-        )
+        serializer = JobMatchSerializer(matches, many=True)
 
         return Response(serializer.data)
 
@@ -301,7 +309,6 @@ class RecordOpportunityView(APIView):
                 status=status.HTTP_404_NOT_FOUND
             )
 
-        # Do not count an employer viewing their own opportunity.
         if (
             request.user.is_authenticated
             and request.user == opportunity.employer
