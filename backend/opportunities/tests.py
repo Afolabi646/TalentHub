@@ -4,6 +4,7 @@ from rest_framework.test import APITestCase
 from rest_framework import status
 
 from .models import Opportunity, SavedOpportunity
+from accounts.models import PlatformSettings
 
 
 User = get_user_model()
@@ -354,3 +355,83 @@ class OpportunitySecurityTests(APITestCase):
             response.data["error"],
             "Please complete your applicant profile first.",
         )
+
+    def test_employer_cannot_create_when_posting_is_disabled(self):
+        settings = PlatformSettings.load()
+        settings.allow_employer_posting = False
+        settings.save()
+
+        self.client.force_authenticate(user=self.employer)
+
+        response = self.client.post(
+            self.create_url,
+            {
+                "title": "Django Developer",
+                "organization": "New Company",
+                "description": "Django development position.",
+            },
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+
+    def test_employer_cannot_edit_when_posting_is_disabled(self):
+        settings = PlatformSettings.load()
+        settings.allow_employer_posting = False
+        settings.save()
+
+        self.client.force_authenticate(user=self.employer)
+
+        response = self.client.patch(
+            reverse(
+                "update-opportunity",
+                kwargs={"pk": self.opportunity.id},
+            ),
+            {"title": "Updated title"},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+
+    def test_employer_cannot_reactivate_when_posting_is_disabled(self):
+        self.opportunity.is_active = False
+        self.opportunity.save()
+
+        settings = PlatformSettings.load()
+        settings.allow_employer_posting = False
+        settings.save()
+
+        self.client.force_authenticate(user=self.employer)
+
+        response = self.client.patch(
+            reverse(
+                "reactivate-opportunity",
+                kwargs={"pk": self.opportunity.id},
+            ),
+            {},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+
+        self.opportunity.refresh_from_db()
+        self.assertFalse(self.opportunity.is_active)
+
+    def test_employer_can_create_when_posting_is_enabled(self):
+        settings = PlatformSettings.load()
+        settings.allow_employer_posting = True
+        settings.save()
+
+        self.client.force_authenticate(user=self.employer)
+
+        response = self.client.post(
+            self.create_url,
+            {
+                "title": "Django Developer",
+                "organization": "New Company",
+                "description": "Django development position.",
+            },
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)   

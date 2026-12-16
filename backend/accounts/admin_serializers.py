@@ -1,8 +1,21 @@
 from rest_framework import serializers
-from .models import User, PlatformSettings
+from .models import User, PlatformSettings, ApplicantProfile
+
+
+class ApplicantProfileAdminSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = ApplicantProfile
+        fields = [
+            "bio",
+            "skills",
+            "experience",
+            "portfolio_url",
+        ]
 
 
 class AdminUserSerializer(serializers.ModelSerializer):
+    applicant_profile = ApplicantProfileAdminSerializer(read_only=True)
+
     class Meta:
         model = User
         fields = [
@@ -17,6 +30,7 @@ class AdminUserSerializer(serializers.ModelSerializer):
             "is_staff",
             "date_joined",
             "profile_picture",
+            "applicant_profile",
         ]
 
         read_only_fields = fields

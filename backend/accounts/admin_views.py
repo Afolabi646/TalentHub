@@ -12,6 +12,8 @@ from .admin_serializers import (
     PlatformSettingsSerializer,
 )
 
+from opportunities.models import Opportunity
+
 
 class AdminUserListView(generics.ListAPIView):
     queryset = User.objects.all().order_by("-date_joined")
@@ -129,6 +131,8 @@ class AdminPlatformSettingsView(APIView):
     def patch(self, request):
         settings = PlatformSettings.load()
 
+        previous_posting_status = settings.allow_employer_posting
+
         serializer = PlatformSettingsSerializer(
             settings,
             data=request.data,
@@ -137,6 +141,54 @@ class AdminPlatformSettingsView(APIView):
 
         serializer.is_valid(raise_exception=True)
         serializer.save()
+
+        # Disable posting and remember previously active opportunities.
+        if (
+            previous_posting_status
+            and not settings.allow_employer_posting
+        ):
+            deactivated_count = Opportunity.objects.filter(
+                is_active=True
+            ).update(
+                is_active=False,
+                was_active_before_posting_disabled=True,
+            )
+
+            return Response(
+                {
+                    **serializer.data,
+                    "message": (
+                        "Employer posting disabled. "
+                        "Previously active opportunities have been deactivated."
+                    ),
+                    "deactivated_opportunities": deactivated_count,
+                },
+                status=status.HTTP_200_OK,
+            )
+
+        # Re-enable posting and restore previously active opportunities.
+        if (
+            not previous_posting_status
+            and settings.allow_employer_posting
+        ):
+            reactivated_count = Opportunity.objects.filter(
+                was_active_before_posting_disabled=True
+            ).update(
+                is_active=True,
+                was_active_before_posting_disabled=False,
+            )
+
+            return Response(
+                {
+                    **serializer.data,
+                    "message": (
+                        "Employer posting enabled. "
+                        "Previously active opportunities have been restored."
+                    ),
+                    "reactivated_opportunities": reactivated_count,
+                },
+                status=status.HTTP_200_OK,
+            )
 
         return Response(
             serializer.data,

@@ -156,6 +156,13 @@ class UpdateOpportunityView(generics.UpdateAPIView):
                 "Only employers can edit opportunities."
             )
 
+        settings = PlatformSettings.load()
+
+        if not settings.allow_employer_posting:
+            raise PermissionDenied(
+                "Employer opportunity posting is currently disabled."
+            )
+
         if not self.request.user.is_employer_approved:
             raise PermissionDenied(
                 "Your employer account is awaiting approval."
@@ -164,7 +171,6 @@ class UpdateOpportunityView(generics.UpdateAPIView):
         return Opportunity.objects.filter(
             employer=self.request.user
         )
-
 
 class DeactivateOpportunityView(generics.UpdateAPIView):
     serializer_class = OpportunitySerializer

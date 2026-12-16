@@ -32,6 +32,9 @@ class Opportunity(models.Model):
 )
     how_to_apply = models.TextField(blank=True)
     is_active = models.BooleanField(default=True)
+    was_active_before_posting_disabled = models.BooleanField(
+    default=False
+)
     created_at = models.DateTimeField(auto_now_add=True)
 
     def _str_(self):

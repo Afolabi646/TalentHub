@@ -5,6 +5,9 @@ from .serializers import RegisterSerializer
 from rest_framework.test import APITestCase
 from rest_framework_simplejwt.tokens import RefreshToken
 from django.urls import reverse
+from accounts.models import PlatformSettings
+from opportunities.models import Opportunity
+from applications.models import JobApplication
 
 
 class RegisterSerializerSecurityTests(TestCase):
@@ -184,3 +187,154 @@ class LogoutSecurityTests(APITestCase):
         )
 
         self.assertEqual(response.status_code, 400)
+
+
+class AdminPlatformSettingsTests(APITestCase):
+
+    def setUp(self):
+        self.admin = User.objects.create_superuser(
+            username="admin@example.com",
+            email="admin@example.com",
+            password="AdminSecure!2026"
+        )
+
+        self.employer = User.objects.create_user(
+            username="employer@example.com",
+            email="employer@example.com",
+            password="EmployerSecure!2026"
+        )
+
+        self.applicant = User.objects.create_user(
+            username="applicant@example.com",
+            email="applicant@example.com",
+            password="ApplicantSecure!2026"
+        )
+
+        self.settings = PlatformSettings.load()
+        self.settings.allow_employer_posting = True
+        self.settings.save()
+
+        self.settings_url = reverse("admin-platform-settings")
+
+    def test_disabling_posting_deactivates_all_active_opportunities(self):
+        active_opportunity = Opportunity.objects.create(
+            employer=self.employer,
+            title="Python Developer",
+            organization="Tech Company",
+            description="Python development role."
+        )
+
+        inactive_opportunity = Opportunity.objects.create(
+            employer=self.employer,
+            title="React Developer",
+            organization="Tech Company",
+            description="React development role.",
+            is_active=False
+        )
+
+        self.client.force_authenticate(user=self.admin)
+
+        response = self.client.patch(
+            self.settings_url,
+            {"allow_employer_posting": False},
+            format="json"
+        )
+
+        self.assertEqual(response.status_code, 200)
+
+        active_opportunity.refresh_from_db()
+        inactive_opportunity.refresh_from_db()
+
+        self.assertFalse(active_opportunity.is_active)
+        self.assertTrue(
+            active_opportunity.was_active_before_posting_disabled
+        )
+
+        self.assertFalse(inactive_opportunity.is_active)
+        self.assertFalse(
+            inactive_opportunity.was_active_before_posting_disabled
+        )
+
+    def test_disabling_posting_does_not_delete_opportunities(self):
+        opportunity = Opportunity.objects.create(
+            employer=self.employer,
+            title="Backend Developer",
+            organization="Tech Company",
+            description="Backend development role."
+        )
+
+        self.client.force_authenticate(user=self.admin)
+
+        self.client.patch(
+            self.settings_url,
+            {"allow_employer_posting": False},
+            format="json"
+        )
+
+        self.assertTrue(
+            Opportunity.objects.filter(pk=opportunity.pk).exists()
+        )
+
+    def test_disabling_posting_preserves_existing_applications(self):
+        opportunity = Opportunity.objects.create(
+            employer=self.employer,
+            title="Frontend Developer",
+            organization="Tech Company",
+            description="Frontend development role."
+        )
+
+        application = JobApplication.objects.create(
+            applicant=self.applicant,
+            opportunity=opportunity,
+            cover_letter="I am interested in this position."
+        )
+
+        self.client.force_authenticate(user=self.admin)
+
+        self.client.patch(
+            self.settings_url,
+            {"allow_employer_posting": False},
+            format="json"
+        )
+
+        self.assertTrue(
+            JobApplication.objects.filter(pk=application.pk).exists()
+        )
+
+    def test_enabling_posting_reactivates_previously_active_opportunities(self):
+        opportunity = Opportunity.objects.create(
+            employer=self.employer,
+            title="Django Developer",
+            organization="Tech Company",
+            description="Django development role."
+        )
+
+        self.client.force_authenticate(user=self.admin)
+
+        # Disable employer posting.
+        self.client.patch(
+            self.settings_url,
+            {"allow_employer_posting": False},
+            format="json"
+        )
+
+        opportunity.refresh_from_db()
+
+        self.assertFalse(opportunity.is_active)
+        self.assertTrue(
+            opportunity.was_active_before_posting_disabled
+        )
+
+        # Enable employer posting again.
+        self.client.patch(
+            self.settings_url,
+            {"allow_employer_posting": True},
+            format="json"
+        )
+
+        opportunity.refresh_from_db()
+
+        self.assertTrue(opportunity.is_active)
+        self.assertFalse(
+            opportunity.was_active_before_posting_disabled
+        )
