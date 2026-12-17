@@ -10,7 +10,7 @@ import {
   Sparkles,
 } from "lucide-react";
 
-export default function LoginForm({ onLogin }) {
+export default function LoginForm({ onLogin, onForgotPassword }) {
   const [formData, setFormData] = useState({
     email: "",
     password: "",
@@ -64,7 +64,6 @@ export default function LoginForm({ onLogin }) {
 
       if (profileResponse.ok) {
         const profile = await profileResponse.json();
-
         onLogin(profile);
       } else {
         setMessage("Login worked, but profile verification failed.");
@@ -85,7 +84,6 @@ export default function LoginForm({ onLogin }) {
 
   return (
     <form onSubmit={handleSubmit} className="space-y-6">
-      {/* Welcome message */}
       <div className="rounded-2xl border border-blue-100 bg-blue-50/70 p-4">
         <div className="flex items-center gap-3">
           <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-700 text-white">
@@ -101,7 +99,6 @@ export default function LoginForm({ onLogin }) {
         </div>
       </div>
 
-      {/* Email */}
       <div>
         <label htmlFor="email" className={labelClass}>
           Email address
@@ -127,7 +124,6 @@ export default function LoginForm({ onLogin }) {
         </div>
       </div>
 
-      {/* Password */}
       <div>
         <label htmlFor="password" className={labelClass}>
           Password
@@ -160,9 +156,18 @@ export default function LoginForm({ onLogin }) {
             {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
           </button>
         </div>
+
+        <div className="mt-3 text-right">
+          <button
+            type="button"
+            onClick={onForgotPassword}
+            className="text-sm font-semibold text-blue-600 hover:text-blue-700"
+          >
+            Forgot Password?
+          </button>
+        </div>
       </div>
 
-      {/* Error message */}
       {message && (
         <div
           role="status"
@@ -174,7 +179,6 @@ export default function LoginForm({ onLogin }) {
         </div>
       )}
 
-      {/* Submit */}
       <button
         type="submit"
         disabled={loading}
@@ -190,7 +194,6 @@ export default function LoginForm({ onLogin }) {
         )}
       </button>
 
-      {/* Security note */}
       <div className="flex items-center justify-center gap-2 text-xs text-slate-400">
         <ShieldCheck size={15} />
         Your account is protected with secure authentication.

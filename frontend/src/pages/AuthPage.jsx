@@ -2,12 +2,13 @@ import { useEffect, useState } from "react";
 import { Navigate } from "react-router-dom";
 import LoginForm from "../components/auth/LoginForm";
 import RegisterForm from "../components/auth/RegisterForm";
+import ForgotPasswordForm from "../components/auth/ForgotPasswordForm";
 import Dashboard from "./dashboard/Dashboard";
 
 export default function AuthPage() {
   const [isLogin, setIsLogin] = useState(true);
+  const [isForgotPassword, setIsForgotPassword] = useState(false);
   const [user, setUser] = useState(null);
-
   const [checkingAuth, setCheckingAuth] = useState(true);
 
   useEffect(() => {
@@ -27,7 +28,6 @@ export default function AuthPage() {
           },
         });
 
-        // If the access token expired, request a new one.
         if (response.status === 401 && refreshToken) {
           const refreshResponse = await fetch(
             "http://127.0.0.1:8000/api/token/refresh/",
@@ -89,12 +89,10 @@ export default function AuthPage() {
     );
   }
 
-  // Redirect administrators to the Admin Dashboard
   if (user?.is_superuser) {
     return <Navigate to="/admin" replace />;
   }
 
-  // Show the normal dashboard after successful login
   if (user) {
     async function handleLogout() {
       let accessToken = localStorage.getItem("accessToken");
@@ -112,7 +110,6 @@ export default function AuthPage() {
           }),
         });
 
-        // If the access token has expired, refresh it first.
         if (response.status === 401 && refreshToken) {
           const refreshResponse = await fetch(
             "http://127.0.0.1:8000/api/token/refresh/",
@@ -127,13 +124,8 @@ export default function AuthPage() {
             },
           );
 
-          if (!response.ok) {
-            const errorData = await response.json();
-
-            console.log("Logout status:", response.status);
-            console.log("Logout error:", errorData);
-
-            throw new Error("Secure logout failed.");
+          if (!refreshResponse.ok) {
+            throw new Error("Token refresh failed.");
           }
 
           const tokenData = await refreshResponse.json();
@@ -144,7 +136,6 @@ export default function AuthPage() {
           localStorage.setItem("accessToken", accessToken);
           localStorage.setItem("refreshToken", refreshToken);
 
-          // Retry logout with the new tokens.
           response = await fetch("http://127.0.0.1:8000/api/logout/", {
             method: "POST",
             headers: {
@@ -166,6 +157,7 @@ export default function AuthPage() {
 
         setUser(null);
         setIsLogin(true);
+        setIsForgotPassword(false);
       } catch (error) {
         console.error("Logout error:", error);
 
@@ -189,28 +181,47 @@ export default function AuthPage() {
           </h1>
 
           <h2 className="text-2xl font-semibold text-slate-800">
-            {isLogin ? "Welcome back" : "Create your account"}
+            {isForgotPassword
+              ? "Forgot Password"
+              : isLogin
+                ? "Welcome back"
+                : "Create your account"}
           </h2>
 
           <p className="mt-2 text-sm text-slate-500">
-            {isLogin
-              ? "Sign in to continue to your account."
-              : "Join AI TalentHub and discover new opportunities."}
+            {isForgotPassword
+              ? "Enter your email address to receive a password reset link."
+              : isLogin
+                ? "Sign in to continue to your account."
+                : "Join AI TalentHub and discover new opportunities."}
           </p>
         </div>
 
-        {isLogin ? <LoginForm onLogin={setUser} /> : <RegisterForm />}
+        {isForgotPassword ? (
+          <ForgotPasswordForm
+            onBackToLogin={() => setIsForgotPassword(false)}
+          />
+        ) : isLogin ? (
+          <LoginForm
+            onLogin={setUser}
+            onForgotPassword={() => setIsForgotPassword(true)}
+          />
+        ) : (
+          <RegisterForm />
+        )}
 
-        <p className="mt-6 text-center text-sm text-slate-600">
-          {isLogin ? "Don't have an account?" : "Already have an account?"}{" "}
-          <button
-            type="button"
-            onClick={() => setIsLogin(!isLogin)}
-            className="font-semibold text-blue-600 hover:text-blue-700"
-          >
-            {isLogin ? "Register" : "Sign in"}
-          </button>
-        </p>
+        {!isForgotPassword && (
+          <p className="mt-6 text-center text-sm text-slate-600">
+            {isLogin ? "Don't have an account?" : "Already have an account?"}{" "}
+            <button
+              type="button"
+              onClick={() => setIsLogin(!isLogin)}
+              className="font-semibold text-blue-600 hover:text-blue-700"
+            >
+              {isLogin ? "Register" : "Sign in"}
+            </button>
+          </p>
+        )}
       </div>
     </main>
   );

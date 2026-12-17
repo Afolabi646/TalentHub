@@ -7,6 +7,7 @@ import MyOpportunities from "../MyOpportunities";
 import MyApplications from "../MyApplications";
 import EmployerApplications from "../EmployerApplications";
 import JobMatches from "../JobMatches";
+import ChangePassword from "../../components/auth/ChangePassword";
 import {
   ResponsiveContainer,
   PieChart,
@@ -20,7 +21,6 @@ import {
   CartesianGrid,
   LabelList,
 } from "recharts";
-
 
 const STATUS_COLORS = {
   PENDING: "#F59E0B",
@@ -150,25 +150,25 @@ export default function Dashboard({ user, onLogout, onUserUpdate }) {
   const fullName =
     `${user?.first_name || ""} ${user?.last_name || ""}`.trim() || "User";
 
-    const statusData = ["PENDING", "REVIEWING", "ACCEPTED", "REJECTED"].map(
-      (status) => {
-        const application = analytics?.application_statuses?.find(
-          (item) => item.status === status,
-        );
+  const statusData = ["PENDING", "REVIEWING", "ACCEPTED", "REJECTED"].map(
+    (status) => {
+      const application = analytics?.application_statuses?.find(
+        (item) => item.status === status,
+      );
 
-        return {
-          status,
-          name: STATUS_LABELS[status],
-          count: application?.count ?? 0,
-          color: STATUS_COLORS[status],
-        };
-      },
-    );
+      return {
+        status,
+        name: STATUS_LABELS[status],
+        count: application?.count ?? 0,
+        color: STATUS_COLORS[status],
+      };
+    },
+  );
 
-    const totalStatusApplications = statusData.reduce(
-      (total, item) => total + item.count,
-      0,
-    );
+  const totalStatusApplications = statusData.reduce(
+    (total, item) => total + item.count,
+    0,
+  );
 
   const navigate = (page) => {
     sessionStorage.setItem("dashboardPage", page);
@@ -181,6 +181,7 @@ export default function Dashboard({ user, onLogout, onUserUpdate }) {
         { id: "createOpportunity", label: "Post Opportunity", icon: "+" },
         { id: "myOpportunities", label: "My Opportunities", icon: "▤" },
         { id: "employerApplications", label: "Applications", icon: "▣" },
+        { id: "settings", label: "Settings", icon: "⚙" },
       ]
     : [
         { id: "dashboard", label: "Overview", icon: "⌂" },
@@ -189,6 +190,7 @@ export default function Dashboard({ user, onLogout, onUserUpdate }) {
         { id: "myApplications", label: "My Applications", icon: "▣" },
         { id: "savedOpportunities", label: "Saved Opportunities", icon: "♡" },
         { id: "profile", label: "My Profile", icon: "◉" },
+        { id: "settings", label: "Settings", icon: "⚙" },
       ];
 
   const pageTitles = {
@@ -201,9 +203,14 @@ export default function Dashboard({ user, onLogout, onUserUpdate }) {
     createOpportunity: "Post Opportunity",
     myOpportunities: "My Opportunities",
     employerApplications: "Applications",
+    settings: "Settings",
   };
 
   const renderPage = () => {
+    if (activePage === "settings") {
+      return <ChangePassword />;
+    }
+
     if (activePage === "profile" && !isEmployer) {
       return <ApplicantProfile />;
     }
@@ -254,14 +261,15 @@ export default function Dashboard({ user, onLogout, onUserUpdate }) {
         onChange={handlePictureChange}
         className="hidden"
       />
-      <aside className="flex w-full flex-col border-r border-slate-200 bg-white lg:fixed lg:inset-y-0 lg:w-64">
-        <div className="flex items-center justify-between border-b border-slate-100 px-6 py-6">
+
+      <aside className="flex w-full flex-col border-r border-slate-200 bg-white lg:fixed lg:inset-y-0 lg:left-0 lg:h-screen lg:w-64">
+        <div className="flex shrink-0 items-center justify-between border-b border-slate-100 px-6 py-6">
           <h1 className="text-2xl font-extrabold tracking-tight text-blue-700">
             AI TalentHub<span className="text-slate-900">.</span>
           </h1>
         </div>
 
-        <div className="flex items-center gap-3 border-b border-slate-100 px-6 py-5">
+        <div className="flex shrink-0 items-center gap-3 border-b border-slate-100 px-6 py-5">
           <button
             type="button"
             onClick={() => fileInputRef.current?.click()}
@@ -290,7 +298,7 @@ export default function Dashboard({ user, onLogout, onUserUpdate }) {
           </div>
         </div>
 
-        <nav className="grid grid-cols-2 gap-2 p-4 lg:flex lg:flex-1 lg:flex-col">
+        <nav className="grid shrink-0 grid-cols-2 gap-2 p-4 lg:flex lg:min-h-0 lg:flex-1 lg:flex-col lg:overflow-y-auto">
           <p className="col-span-2 mb-2 px-3 text-xs font-bold uppercase tracking-widest text-slate-400">
             Workspace
           </p>
@@ -312,13 +320,13 @@ export default function Dashboard({ user, onLogout, onUserUpdate }) {
           ))}
         </nav>
 
-        <div className="border-t border-slate-100 p-4">
+        <div className="mt-auto shrink-0 border-t border-slate-100 bg-white p-4">
           <button
             type="button"
             onClick={onLogout}
             className="flex w-full items-center gap-3 rounded-xl px-4 py-3 text-sm font-semibold text-red-600 transition hover:bg-red-50"
           >
-            <span>↗</span>
+            <span>↗️</span>
             Sign Out
           </button>
         </div>
@@ -529,6 +537,7 @@ export default function Dashboard({ user, onLogout, onUserUpdate }) {
               </section>
             </div>
           )}
+
           {/* EMPLOYER OVERVIEW */}
           {isEmployer && activePage === "dashboard" && (
             <div className="space-y-8">
