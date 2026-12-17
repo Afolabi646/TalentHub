@@ -2,9 +2,11 @@ from rest_framework import generics, status
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
-from rest_framework.exceptions import PermissionDenied
+from rest_framework.exceptions import PermissionDenied, ValidationError
+
 from django.db.models import Q
 from django.core.exceptions import ObjectDoesNotExist
+from django.utils import timezone
 
 from .models import Opportunity, SavedOpportunity, OpportunityView
 from .serializers import (
@@ -16,12 +18,22 @@ from .matching import calculate_skill_match
 from accounts.models import PlatformSettings
 
 
+def active_opportunities():
+    today = timezone.localdate()
+
+    return Opportunity.objects.filter(
+        is_active=True
+    ).filter(
+        Q(deadline__isnull=True) | Q(deadline__gte=today)
+    )
+
+
 class OpportunityListView(generics.ListAPIView):
     serializer_class = OpportunitySerializer
     permission_classes = [AllowAny]
 
     def get_queryset(self):
-        queryset = Opportunity.objects.filter(is_active=True)
+        queryset = active_opportunities()
 
         search = self.request.query_params.get("search", "").strip()
         location = self.request.query_params.get("location", "").strip()
@@ -94,13 +106,12 @@ class SaveOpportunityView(APIView):
 
     def post(self, request, opportunity_id):
         try:
-            opportunity = Opportunity.objects.get(
-                id=opportunity_id,
-                is_active=True
+            opportunity = active_opportunities().get(
+                id=opportunity_id
             )
         except Opportunity.DoesNotExist:
             return Response(
-                {"error": "Opportunity not found."},
+                {"error": "Opportunity not found or expired."},
                 status=status.HTTP_404_NOT_FOUND
             )
 
@@ -172,6 +183,7 @@ class UpdateOpportunityView(generics.UpdateAPIView):
             employer=self.request.user
         )
 
+
 class DeactivateOpportunityView(generics.UpdateAPIView):
     serializer_class = OpportunitySerializer
     permission_classes = [IsAuthenticated]
@@ -224,6 +236,13 @@ class ReactivateOpportunityView(generics.UpdateAPIView):
         )
 
     def perform_update(self, serializer):
+        opportunity = serializer.instance
+
+        if opportunity.is_expired:
+            raise ValidationError(
+                {"error": "Expired opportunities cannot be reactivated."}
+            )
+
         serializer.save(is_active=True)
 
 
@@ -265,9 +284,7 @@ class JobMatchesView(APIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
-        opportunities = Opportunity.objects.filter(
-            is_active=True
-        ).order_by("-created_at")
+        opportunities = active_opportunities().order_by("-created_at")
 
         matches = []
 
@@ -305,13 +322,12 @@ class RecordOpportunityView(APIView):
 
     def post(self, request, opportunity_id):
         try:
-            opportunity = Opportunity.objects.get(
-                id=opportunity_id,
-                is_active=True
+            opportunity = active_opportunities().get(
+                id=opportunity_id
             )
         except Opportunity.DoesNotExist:
             return Response(
-                {"error": "Opportunity not found."},
+                {"error": "Opportunity not found or expired."},
                 status=status.HTTP_404_NOT_FOUND
             )
 

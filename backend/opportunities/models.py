@@ -1,5 +1,6 @@
 from django.conf import settings
 from django.db import models
+from django.utils import timezone
 
 
 class Opportunity(models.Model):
@@ -27,18 +28,34 @@ class Opportunity(models.Model):
     eligibility = models.TextField(blank=True)
 
     required_skills = models.TextField(
-    blank=True,
-    help_text="Enter required skills separated by commas."
-)
+        blank=True,
+        help_text="Enter required skills separated by commas."
+    )
+
     how_to_apply = models.TextField(blank=True)
     is_active = models.BooleanField(default=True)
+
     was_active_before_posting_disabled = models.BooleanField(
-    default=False
-)
+        default=False
+    )
+
     created_at = models.DateTimeField(auto_now_add=True)
 
-    def _str_(self):
+    def __str__(self):
         return self.title
+
+    @property
+    def is_expired(self):
+        return (
+            self.deadline is not None
+            and self.deadline < timezone.localdate()
+        )
+
+    def save(self, *args, **kwargs):
+        if self.is_expired:
+            self.is_active = False
+
+        super().save(*args, **kwargs)
 
 
 class SavedOpportunity(models.Model):
@@ -47,11 +64,13 @@ class SavedOpportunity(models.Model):
         on_delete=models.CASCADE,
         related_name="saved_opportunities",
     )
+
     opportunity = models.ForeignKey(
         Opportunity,
         on_delete=models.CASCADE,
         related_name="saved_by_users",
     )
+
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -64,6 +83,7 @@ class SavedOpportunity(models.Model):
 
     def __str__(self):
         return f"{self.user} saved {self.opportunity.title}"
+
 
 class OpportunityView(models.Model):
     opportunity = models.ForeignKey(
